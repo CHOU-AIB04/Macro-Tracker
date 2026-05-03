@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>MacroTrack</title>
+<!-- Oracle ORDS is plain REST — no SDK needed -->
+<style>
+:root {
+  --bg:#f8f9fa; --surface:#fff; --surface2:#f1f3f5; --border:#e9ecef;
+  --text:#212529; --text2:#6c757d; --text3:#adb5bd;
+  --accent:#2d6a4f; --accent-light:#e8f5ee; --accent2:#f4845f;
+  --protein:#3a86ff; --carbs:#fb8500; --fat:#8338ec;
+  --danger:#e63946; --warn:#f4a261;
+  --radius:14px; --shadow:0 2px 16px rgba(0,0,0,0.07);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* ── ONBOARDING ── */
+#onboarding{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;}
+.ob-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);max-width:480px;width:100%;padding:36px;}
+.ob-logo{font-size:28px;font-weight:700;color:var(--accent);margin-bottom:6px;}
+.ob-sub{color:var(--text2);font-size:14px;margin-bottom:26px;}
+.ob-steps{display:flex;gap:6px;margin-bottom:26px;}
+.ob-step{flex:1;height:4px;background:var(--border);border-radius:2px;transition:background .3s;}
+.ob-step.done{background:var(--accent);}
+.ob-step.active{background:var(--accent);opacity:.5;}
+.ob-title{font-size:18px;font-weight:600;margin-bottom:18px;}
+.form-group{margin-bottom:14px;}
+label{display:block;font-size:13px;font-weight:500;color:var(--text2);margin-bottom:5px;}
+input[type=text],input[type=number],select{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:10px;font-size:15px;color:var(--text);background:var(--surface);outline:none;transition:border .2s;}
+input:focus,select:focus{border-color:var(--accent);}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.chip-group{display:flex;flex-wrap:wrap;gap:8px;}
+.chip{padding:8px 16px;border-radius:100px;border:1.5px solid var(--border);font-size:13px;cursor:pointer;transition:all .2s;background:var(--surface);color:var(--text);user-select:none;}
+.chip:hover{border-color:var(--accent);}
+.chip.selected{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn{width:100%;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;transition:opacity .2s;margin-top:8px;}
+.btn:hover{opacity:.9;}
+.btn:active{opacity:.8;}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent);opacity:1;}
+.result-box{background:var(--accent-light);border-radius:12px;padding:18px;margin-bottom:14px;}
+.result-label{font-size:11px;color:var(--accent);font-weight:700;text-transform:uppercase;letter-spacing:.6px;}
+.result-value{font-size:30px;font-weight:700;color:var(--accent);}
+.result-unit{font-size:13px;color:var(--text2);margin-top:3px;}
+.macro-preview{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}
+.macro-card{background:var(--surface2);border-radius:10px;padding:12px;text-align:center;}
+.macro-name{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.macro-val{font-size:20px;font-weight:700;margin-top:2px;}
+.macro-card.p .macro-name,.macro-card.p .macro-val{color:var(--protein);}
+.macro-card.c .macro-name,.macro-card.c .macro-val{color:var(--carbs);}
+.macro-card.f .macro-name,.macro-card.f .macro-val{color:var(--fat);}
+
+/* ── MAIN APP ── */
+#app{display:none;max-width:520px;margin:0 auto;padding:0 14px 100px;}
+.app-header{position:sticky;top:0;background:var(--bg);padding:14px 0 10px;z-index:100;border-bottom:1px solid var(--border);margin-bottom:16px;}
+.app-header-inner{display:flex;align-items:center;justify-content:space-between;}
+.app-logo{font-size:19px;font-weight:700;color:var(--accent);}
+.date-nav{display:flex;align-items:center;gap:8px;}
+.date-btn{background:none;border:none;font-size:20px;cursor:pointer;color:var(--text2);padding:4px 10px;border-radius:8px;line-height:1;}
+.date-btn:hover{background:var(--surface2);}
+.date-label{font-size:13px;font-weight:600;min-width:96px;text-align:center;}
+.settings-btn{background:none;border:none;cursor:pointer;font-size:20px;padding:6px;color:var(--text2);}
+
+/* Summary card */
+.summary-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:12px;}
+.summary-top{display:flex;align-items:center;gap:16px;}
+.ring-wrap{position:relative;width:86px;height:86px;flex-shrink:0;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.ring-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;line-height:1.2;}
+.ring-cal{font-size:17px;font-weight:700;color:var(--text);}
+.ring-sub{font-size:9px;color:var(--text2);}
+.summary-macros{flex:1;min-width:0;}
+.macro-bar-row{margin-bottom:8px;}
+.macro-bar-row:last-child{margin-bottom:0;}
+.macro-bar-header{display:flex;justify-content:space-between;margin-bottom:3px;}
+.macro-bar-name{font-size:11px;font-weight:700;}
+.macro-bar-vals{font-size:11px;color:var(--text2);}
+.macro-bar-track{height:6px;background:var(--surface2);border-radius:3px;overflow:visible;position:relative;}
+.macro-bar-fill{height:100%;border-radius:3px;max-width:100%;transition:none;}
+.macro-bar-over{position:absolute;right:-2px;top:-2px;width:10px;height:10px;background:var(--danger);border-radius:50%;display:none;}
+.bar-p{background:var(--protein);}
+.bar-c{background:var(--carbs);}
+.bar-f{background:var(--fat);}
+.summary-bottom{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;justify-content:space-around;}
+.mini-stat{text-align:center;}
+.mini-stat-val{font-size:15px;font-weight:700;}
+.mini-stat-label{font-size:10px;color:var(--text2);margin-top:1px;}
+
+/* Water bar */
+.water-row{display:flex;gap:6px;margin-bottom:12px;}
+.water-btn{flex:1;padding:8px 0;border:1.5px solid var(--border);border-radius:10px;font-size:12px;background:var(--surface);color:var(--text);cursor:pointer;font-weight:500;transition:all .2s;}
+.water-btn:hover{border-color:var(--accent);color:var(--accent);}
+.water-btn:active{background:var(--accent-light);}
+
+/* Meal sections */
+.meal-section{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;}
+.meal-header{display:flex;align-items:center;justify-content:space-between;padding:13px 14px;cursor:pointer;user-select:none;}
+.meal-header:hover{background:var(--surface2);}
+.meal-header:active{background:var(--surface2);}
+.meal-left{display:flex;align-items:center;gap:8px;}
+.meal-icon{font-size:16px;}
+.meal-name{font-size:14px;font-weight:600;}
+.meal-right{display:flex;align-items:center;gap:8px;}
+.meal-cals{font-size:12px;color:var(--text2);font-weight:500;}
+.meal-toggle{font-size:11px;color:var(--text3);transition:transform .25s;}
+.meal-section.open .meal-toggle{transform:rotate(180deg);}
+.meal-body{display:none;}
+.meal-section.open .meal-body{display:block;border-top:1px solid var(--border);}
+
+/* Food items */
+.food-item{display:flex;align-items:center;padding:9px 14px;border-bottom:1px solid var(--border);gap:8px;}
+.food-item:last-child{border-bottom:none;}
+.food-item-info{flex:1;min-width:0;}
+.food-item-name{font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.food-item-macros{font-size:11px;color:var(--text2);margin-top:1px;}
+.food-item-cal{font-size:13px;font-weight:600;color:var(--text);flex-shrink:0;}
+.food-item-del{background:none;border:none;cursor:pointer;color:var(--text3);font-size:18px;padding:2px 6px;border-radius:6px;line-height:1;flex-shrink:0;}
+.food-item-del:hover{color:var(--danger);background:#ffeef0;}
+
+/* Empty state */
+.meal-empty{padding:12px 14px;font-size:12px;color:var(--text3);font-style:italic;}
+
+/* Input row */
+.meal-input-wrap{padding:9px 10px;display:flex;gap:7px;align-items:flex-end;background:var(--surface2);}
+.meal-input{flex:1;padding:8px 11px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;outline:none;resize:none;min-height:36px;max-height:90px;overflow-y:auto;font-family:inherit;background:var(--surface);line-height:1.4;}
+.meal-input:focus{border-color:var(--accent);}
+.meal-input::placeholder{color:var(--text3);}
+.meal-add-btn{padding:8px 13px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;}
+.meal-add-btn:hover{opacity:.9;}
+.meal-add-btn:active{opacity:.8;}
+
+/* Parse result */
+.parse-result{padding:10px 14px 12px;background:var(--accent-light);border-bottom:1px solid #c3e6d4;}
+.parse-result-title{font-size:11px;font-weight:700;color:var(--accent);margin-bottom:7px;text-transform:uppercase;letter-spacing:.4px;}
+.parse-item{display:flex;align-items:center;gap:7px;margin-bottom:5px;}
+.parse-check{width:16px;height:16px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700;flex-shrink:0;}
+.parse-check.unknown{background:var(--warn);}
+.parse-check.brand{background:#6c3483;}
+.parse-item-name{flex:1;font-size:12px;color:var(--text);}
+.parse-item-macro{font-size:11px;color:var(--text2);white-space:nowrap;}
+.parse-actions{display:flex;gap:7px;margin-top:9px;}
+.parse-confirm{padding:7px 16px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;}
+.parse-cancel{padding:7px 12px;background:transparent;border:1.5px solid var(--border);color:var(--text2);border-radius:8px;font-size:12px;cursor:pointer;}
+.unknown-row{background:#fff8f0;border-radius:8px;padding:8px 10px;margin-top:5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.unknown-row span{font-size:11px;color:var(--accent2);font-weight:600;width:100%;}
+.unknown-row label{font-size:11px;color:var(--text2);margin-bottom:0;}
+.unknown-row input{padding:4px 7px;border:1px solid var(--border);border-radius:6px;font-size:12px;width:56px;outline:none;}
+.unknown-row input:focus{border-color:var(--accent);}
+
+/* Copy yesterday */
+.copy-btn{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px;border:1.5px dashed var(--border);border-radius:10px;background:transparent;cursor:pointer;font-size:12px;color:var(--text2);width:100%;margin-bottom:12px;transition:all .2s;}
+.copy-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* Settings modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;display:none;align-items:flex-end;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal-sheet{background:var(--surface);border-radius:20px 20px 0 0;width:100%;max-width:520px;padding:22px 22px 40px;max-height:85vh;overflow-y:auto;}
+.modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px;}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:18px;}
+.modal-close{float:right;background:none;border:none;font-size:22px;cursor:pointer;color:var(--text2);margin-top:-4px;}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border);}
+.settings-row:last-child{border-bottom:none;}
+.settings-row-label{font-size:13px;font-weight:500;}
+.settings-row-val{font-size:13px;color:var(--text2);}
+
+/* Toast */
+.toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(16px);background:#1a1a2e;color:#fff;padding:9px 20px;border-radius:100px;font-size:13px;opacity:0;transition:all .25s;z-index:999;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* Bottom nav */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 0 max(14px,env(safe-area-inset-bottom));z-index:100;}
+.nav-item{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:4px 20px;border-radius:10px;}
+.nav-item.active .nav-icon,.nav-item.active .nav-label{color:var(--accent);}
+.nav-icon{font-size:20px;color:var(--text2);}
+.nav-label{font-size:10px;color:var(--text2);font-weight:500;}
+
+/* Stats */
+#page-stats{display:none;padding-top:8px;}
+.stats-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:10px;}
+.stats-title{font-size:14px;font-weight:700;margin-bottom:12px;}
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;}
+.week-day{text-align:center;}
+.week-day-label{font-size:9px;color:var(--text2);margin-bottom:3px;}
+.week-bar-wrap{height:52px;display:flex;align-items:flex-end;justify-content:center;}
+.week-bar{width:12px;border-radius:3px 3px 0 0;min-height:3px;}
+.week-day-cals{font-size:9px;color:var(--text2);margin-top:3px;}
+.streak-row{display:flex;gap:10px;}
+.streak-box{flex:1;background:var(--accent-light);border-radius:10px;padding:14px;text-align:center;}
+.streak-val{font-size:24px;font-weight:700;color:var(--accent);}
+.streak-label{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* ── AUTH SCREEN ── */
+#auth-screen{display:none;align-items:center;justify-content:center;min-height:100vh;padding:20px;background:var(--bg);}
+.auth-card{background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow);max-width:400px;width:100%;padding:36px;}
+.auth-logo{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:4px;}
+.auth-tagline{font-size:13px;color:var(--text2);margin-bottom:24px;}
+.auth-tabs{display:flex;background:var(--surface2);border-radius:10px;padding:3px;margin-bottom:22px;gap:3px;}
+.auth-tab{flex:1;padding:8px;border:none;background:transparent;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;color:var(--text2);transition:all .2s;}
+.auth-tab.active{background:var(--surface);color:var(--accent);font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,0.08);}
+.auth-field{margin-bottom:13px;}
+.auth-label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;}
+.auth-input{width:100%;padding:10px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;color:var(--text);background:var(--surface);outline:none;transition:border .2s;font-family:inherit;}
+.auth-input:focus{border-color:var(--accent);}
+.auth-btn{width:100%;padding:12px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;margin-top:4px;transition:opacity .2s;}
+.auth-btn:hover{opacity:.9;}
+.auth-btn:disabled{opacity:.5;cursor:not-allowed;}
+.auth-btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text2);margin-top:8px;}
+.auth-btn-outline:hover{border-color:var(--accent);color:var(--accent);opacity:1;}
+.auth-error{background:#ffeef0;color:var(--danger);border-radius:8px;padding:9px 12px;font-size:12px;margin-bottom:12px;display:none;}
+.auth-divider{text-align:center;font-size:12px;color:var(--text3);margin:14px 0;position:relative;}
+.auth-divider::before,.auth-divider::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:var(--border);}
+.auth-divider::before{left:0;}.auth-divider::after{right:0;}
+
+/* Sync status dot in header */
+.sync-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
+.sync-dot.off{background:var(--border);}
+.sync-dot.syncing{background:var(--warn);animation:pulse .8s infinite;}
+.sync-dot.synced{background:#40c057;}
+.sync-dot.error{background:var(--danger);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-logo">🥑 MacroTrack</div>
+    <div class="auth-tagline">Connecte-toi pour synchroniser tes données</div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Connexion</button>
+      <button class="auth-tab" id="tab-register" onclick="switchTab('register')">Créer un compte</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+    <div id="auth-form-content"></div>
+    <div class="auth-divider">ou</div>
+    <button class="auth-btn auth-btn-outline" onclick="continueOffline()">Continuer sans compte</button>
+    <div style="font-size:11px;color:var(--text3);text-align:center;margin-top:10px">Mode hors ligne — données locales seulement</div>
+  </div>
+</div>
+
+<!-- ONBOARDING -->
+<div id="onboarding">
+  <div class="ob-card">
+    <div class="ob-logo">🥑 MacroTrack</div>
+    <div class="ob-sub">Ton assistant nutrition personnel</div>
+    <div class="ob-steps">
+      <div class="ob-step active" id="sd0"></div>
+      <div class="ob-step" id="sd1"></div>
+      <div class="ob-step" id="sd2"></div>
+      <div class="ob-step" id="sd3"></div>
+    </div>
+    <div id="ob-content"></div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+  <div class="app-header">
+    <div class="app-header-inner">
+      <div class="app-logo">🥑 MacroTrack</div>
+      <div class="date-nav">
+        <button class="date-btn" onclick="changeDay(-1)">‹</button>
+        <div class="date-label" id="date-label"></div>
+        <button class="date-btn" onclick="changeDay(1)">›</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:7px;">
+        <span class="sync-dot off" id="sync-dot" title="Hors ligne"></span>
+        <button class="settings-btn" onclick="openSettings()">⚙️</button>
+      </div>
+    </div>
+  </div>
+  <div id="page-home"></div>
+  <div id="page-stats"></div>
+</div>
+
+<div class="bottom-nav" id="bottom-nav" style="display:none">
+  <div class="nav-item active" onclick="showTab('home')" id="nav-home">
+    <div class="nav-icon">🏠</div><div class="nav-label">Aujourd'hui</div>
+  </div>
+  <div class="nav-item" onclick="showTab('stats')" id="nav-stats">
+    <div class="nav-icon">📊</div><div class="nav-label">Historique</div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settings-modal" onclick="closeSettings(event)">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <button class="modal-close" onclick="closeSettings()">×</button>
+    <div class="modal-title">Paramètres</div>
+    <div id="settings-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  ORACLE CLOUD CONFIG
+//  ─────────────────────────────────────────────
+//  1. Run oracle-setup.sql in Oracle DB Actions → SQL Worksheet
+//  2. Find your ORDS URL:
+//     Oracle Cloud Console → Autonomous Database → your DB
+//     → Database Actions → RESTful Services → Modules → macrotrack_api
+//     OR: https://<adb-host>.adb.<region>.oraclecloudapps.com/ords/macrotrack/api/
+//  3. Paste your base URL below (no trailing slash after /api)
+// ═══════════════════════════════════════════════
+const ORACLE_API = 'https://api.hifzcompanion.com/macrotrack/api';
+// MacroTrack sync API — Flask + SQLite on Oracle Cloud VM
+
+// ── Internal helpers ────────────────────────────
+let _token      = null;   // Oracle session token (stored in localStorage)
+let currentUser = null;   // { email } — set after login
+let _syncTimer  = null;
+let _offlineMode = false;
+
+const _hasCloud = () => !!ORACLE_API;
+
+// Thin fetch wrapper for Oracle ORDS
+async function _api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (_token) headers['X-MT-Token'] = _token;
+  const res = await fetch(ORACLE_API + path, { ...opts, headers });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`);
+  return json;
+}
+
+// ── Auth screen UI ──────────────────────────────
+function showAuthScreen() {
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('onboarding').style.display  = 'none';
+  document.getElementById('app').style.display         = 'none';
+  document.getElementById('bottom-nav').style.display  = 'none';
+  switchTab('login');
+}
+
+function switchTab(tab) {
+  document.getElementById('tab-login').classList.toggle('active', tab==='login');
+  document.getElementById('tab-register').classList.toggle('active', tab==='register');
+  document.getElementById('auth-error').style.display = 'none';
+  document.getElementById('auth-form-content').innerHTML = tab==='login' ? `
+    <div class="auth-field"><label class="auth-label">Email</label>
+      <input class="auth-input" type="email" id="auth-email" placeholder="amine@email.com" autocomplete="email">
+    </div>
+    <div class="auth-field"><label class="auth-label">Mot de passe</label>
+      <input class="auth-input" type="password" id="auth-pass" placeholder="••••••••" autocomplete="current-password"
+        onkeydown="if(event.key==='Enter')doSignIn()">
+    </div>
+    <button class="auth-btn" onclick="doSignIn()">Se connecter</button>` : `
+    <div class="auth-field"><label class="auth-label">Prénom</label>
+      <input class="auth-input" type="text" id="auth-name" placeholder="Amine">
+    </div>
+    <div class="auth-field"><label class="auth-label">Email</label>
+      <input class="auth-input" type="email" id="auth-email" placeholder="amine@email.com" autocomplete="email">
+    </div>
+    <div class="auth-field"><label class="auth-label">Mot de passe</label>
+      <input class="auth-input" type="password" id="auth-pass" placeholder="Min. 6 caractères" autocomplete="new-password"
+        onkeydown="if(event.key==='Enter')doSignUp()">
+    </div>
+    <button class="auth-btn" onclick="doSignUp()">Créer mon compte</button>`;
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+// ── Sign in ─────────────────────────────────────
+async function doSignIn() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value;
+  if (!email || !pass) return showAuthError('Remplis tous les champs');
+  const btn = document.querySelector('.auth-btn');
+  btn.disabled = true; btn.textContent = 'Connexion...';
+  try {
+    const res = await _api('/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password: pass })
+    });
+    _token = res.token;
+    currentUser = { email };
+    localStorage.setItem('mt_token', _token);
+    localStorage.setItem('mt_email', email);
+    await onAuthSuccess();
+  } catch(e) {
+    showAuthError(e.message || 'Email ou mot de passe incorrect');
+  }
+  btn.disabled = false; btn.textContent = 'Se connecter';
+}
+
+// ── Sign up ─────────────────────────────────────
+async function doSignUp() {
+  const name  = document.getElementById('auth-name')?.value.trim();
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value;
+  if (!email || !pass || pass.length < 6) return showAuthError('Email valide + mot de passe 6+ caractères requis');
+  const btn = document.querySelector('.auth-btn');
+  btn.disabled = true; btn.textContent = 'Création...';
+  try {
+    const res = await _api('/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password: pass })
+    });
+    _token = res.token;
+    currentUser = { email };
+    localStorage.setItem('mt_token', _token);
+    localStorage.setItem('mt_email', email);
+    if (name) obData.name = name;
+    await onAuthSuccess(true);
+  } catch(e) {
+    showAuthError(e.message || 'Erreur lors de la création du compte');
+  }
+  btn.disabled = false; btn.textContent = 'Créer mon compte';
+}
+
+// ── Sign out ─────────────────────────────────────
+async function doSignOut() {
+  try { if (_hasCloud() && _token) await _api('/logout', { method: 'POST' }); } catch(e) {}
+  _token = null; currentUser = null;
+  localStorage.removeItem('mt_token');
+  localStorage.removeItem('mt_email');
+  STATE = { profile:null, targets:null, tdee:0, logs:{} };
+  saveLocalState();
+  document.getElementById('settings-modal').classList.remove('show');
+  showAuthScreen();
+}
+
+function continueOffline() {
+  _offlineMode = true;
+  document.getElementById('auth-screen').style.display = 'none';
+  loadLocalState();
+  setSyncDot('off', 'Mode hors ligne');
+  if (STATE.profile && STATE.targets) launchApp();
+  else { obStep=0; obData={}; renderOb(); document.getElementById('onboarding').style.display='flex'; }
+}
+
+async function onAuthSuccess(isNewUser = false) {
+  document.getElementById('auth-screen').style.display = 'none';
+  setSyncDot('syncing', 'Synchronisation...');
+  const pulled = await pullFromCloud();
+  if (pulled && STATE.profile && STATE.targets) {
+    launchApp();
+  } else {
+    loadLocalState();
+    if (STATE.profile && STATE.targets) {
+      await syncToCloud();
+      launchApp();
+    } else {
+      obStep = 0; obData = {}; renderOb();
+      document.getElementById('onboarding').style.display = 'flex';
+    }
+  }
+}
+
+// ── Sync status dot ──────────────────────────────
+function setSyncDot(state, title = '') {
+  const dot = document.getElementById('sync-dot');
+  if (!dot) return;
+  dot.className = 'sync-dot ' + state;
+  dot.title = title;
+}
+
+// ── Pull all data from Oracle ────────────────────
+async function pullFromCloud() {
+  if (!_hasCloud() || !_token) return false;
+  try {
+    setSyncDot('syncing', 'Récupération des données...');
+    const res = await _api('/data', { method: 'GET' });
+    if (!res.ok || !res.profile) { setSyncDot('synced', 'Connecté · Cloud'); return false; }
+    STATE.profile = res.profile;
+    STATE.targets = res.targets;
+    STATE.tdee    = res.tdee || 0;
+    STATE.logs    = {};
+    (res.logs || []).forEach(l => {
+      STATE.logs[l.date] = { meals: l.meals, water: l.water || 0 };
+    });
+    saveLocalState();
+    setSyncDot('synced', 'Synchronisé · Cloud');
+    return true;
+  } catch(e) {
+    setSyncDot('error', 'Erreur de sync — données locales utilisées');
+    return false;
+  }
+}
+
+// ── Push current state to Oracle ─────────────────
+async function syncToCloud() {
+  if (!_hasCloud() || !_token || !STATE.profile) return;
+  try {
+    setSyncDot('syncing', 'Synchronisation...');
+    const logs = Object.entries(STATE.logs).map(([date, log]) => ({
+      date,
+      meals: log.meals,
+      water: log.water || 0,
+    }));
+    await _api('/data', {
+      method: 'POST',
+      body: JSON.stringify({
+        profile: STATE.profile,
+        targets: STATE.targets,
+        tdee:    STATE.tdee,
+        logs,
+      }),
+    });
+    setSyncDot('synced', '✓ Synchronisé · Cloud · ' +
+      new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
+  } catch(e) {
+    setSyncDot('error', 'Sync échouée — données sauvegardées localement');
+  }
+}
+
+// Debounced sync — fires 2s after last change
+function scheduleSync() {
+  if (!_hasCloud() || !_token) return;
+  clearTimeout(_syncTimer);
+  setSyncDot('syncing', 'En attente...');
+  _syncTimer = setTimeout(syncToCloud, 2000);
+}
+
+// ── Local cache ───────────────────────────────────
+function saveLocalState() {
+  try { localStorage.setItem('macrotrack_v2', JSON.stringify(STATE)); } catch(e) {}
+}
+function loadLocalState() {
+  try { const s = localStorage.getItem('macrotrack_v2'); if (s) STATE = JSON.parse(s); } catch(e) {}
+}
+
+// ── Startup auth check ────────────────────────────
+async function checkAuthOnLoad() {
+  loadLocalState();
+
+  if (!_hasCloud()) {
+    // Oracle API URL not configured → offline mode
+    setSyncDot('off', 'Mode hors ligne (Oracle API non configuré)');
+    if (STATE.profile && STATE.targets) launchApp();
+    else { obStep=0; obData={}; renderOb(); document.getElementById('onboarding').style.display='flex'; }
+    return;
+  }
+
+  // Restore session from localStorage
+  _token = localStorage.getItem('mt_token');
+  const email = localStorage.getItem('mt_email');
+  if (_token && email) {
+    currentUser = { email };
+    // Verify token is still valid by pulling data
+    const pulled = await pullFromCloud();
+    if (pulled) { launchApp(); return; }
+    if (STATE.profile && STATE.targets) {
+      // Token expired but we have local data — show app, resync after re-login
+      setSyncDot('error', 'Session expirée — reconnecte-toi pour synchroniser');
+      launchApp();
+      return;
+    }
+  }
+  showAuthScreen();
+}
+
+// ═══════════════════════════════════════════════
+//  BRAND DATABASE — checked FIRST, highest priority
+//  "snickers" → exact brand macros, not generic candy
+// ═══════════════════════════════════════════════
+const BRAND_DB = [
+  // CHOCOLAT / CONFISERIE
+  { names:['snickers'], cal:257, p:4, c:33.5, f:12.5, unit:'unit', label:'Snickers (1 barre 52g)', brand:true },
+  { names:['twix'], cal:250, p:2.5, c:32, f:12, unit:'unit', label:'Twix (1 paquet 50g)', brand:true },
+  { names:['kit kat','kitkat'], cal:217, p:2.9, c:28, f:11, unit:'unit', label:'Kit Kat (41.5g)', brand:true },
+  { names:['kinder bueno'], cal:228, p:4.8, c:22.4, f:13.9, unit:'unit', label:'Kinder Bueno (2 barres 43g)', brand:true },
+  { names:['kinder country'], cal:220, p:4, c:26, f:11, unit:'unit', label:'Kinder Country (47g)', brand:true },
+  { names:['kinder'], cal:114, p:2, c:13.6, f:6, unit:'unit', label:'Kinder (1 barre 21g)', brand:true },
+  { names:['mars'], cal:228, p:2.9, c:33.5, f:9, unit:'unit', label:'Mars (1 barre 51g)', brand:true },
+  { names:['bounty'], cal:137, p:1.3, c:16.7, f:7.4, unit:'unit', label:'Bounty (1 barre 28.5g)', brand:true },
+  { names:['milka'], cal:529, p:7, c:59, f:29, unit:'g', label:'Milka', brand:true },
+  { names:['oreo'], cal:53, p:0.5, c:7.5, f:2.3, unit:'unit', label:'Oreo (1 biscuit 11g)', brand:true },
+  { names:['prince'], cal:69, p:1, c:9.5, f:3, unit:'unit', label:'Prince (1 biscuit 14g)', brand:true },
+  { names:['belvita'], cal:57, p:1, c:10, f:1.8, unit:'unit', label:'BelVita (1 biscuit 12.5g)', brand:true },
+  { names:['weetabix'], cal:136, p:4.5, c:26, f:1, unit:'unit', label:'Weetabix (2 biscuits 37g)', brand:true },
+  { names:['special k','spécial k'], cal:378, p:15, c:72, f:2.3, unit:'g', label:'Special K', brand:true },
+  { names:['corn flakes','cornflakes'], cal:357, p:7.5, c:78, f:0.9, unit:'g', label:'Corn Flakes', brand:true },
+  { names:['cheerios'], cal:375, p:9, c:74, f:4, unit:'g', label:'Cheerios', brand:true },
+  { names:['pringles'], cal:536, p:5, c:53, f:33, unit:'g', label:'Pringles', brand:true },
+  { names:['doritos'], cal:489, p:6.5, c:60, f:24, unit:'g', label:'Doritos', brand:true },
+  { names:['lays','lay\'s'], cal:536, p:7, c:53, f:34, unit:'g', label:'Lays', brand:true },
+  { names:['haribo'], cal:343, p:7, c:77, f:0.1, unit:'g', label:'Haribo', brand:true },
+  { names:['nutella'], cal:539, p:6, c:58, f:31, unit:'g', label:'Nutella', brand:true },
+
+  // PRODUITS LAITIERS MARQUE
+  { names:['danone','yaourt danone'], cal:74, p:4.7, c:10, f:1.8, unit:'unit', label:'Danone nature (pot 125g)', brand:true },
+  { names:['activia'], cal:95, p:4.2, c:13.5, f:2.3, unit:'unit', label:'Activia (pot 125g)', brand:true },
+  { names:['vache qui rit','la vache qui rit'], cal:42, p:2, c:0.2, f:3.6, unit:'unit', label:'Vache qui rit (portion 17.5g)', brand:true },
+  { names:['kiri'], cal:60, p:2, c:0.3, f:5.5, unit:'unit', label:'Kiri (portion 22g)', brand:true },
+  { names:['babybel'], cal:73, p:5.5, c:0, f:5.7, unit:'unit', label:'Babybel (1 portion 22g)', brand:true },
+  { names:['philadelphia'], cal:93, p:1.7, c:1, f:9.4, unit:'unit', label:'Philadelphia (30g)', brand:true },
+  { names:['boursin'], cal:109, p:2, c:0.5, f:10.5, unit:'unit', label:'Boursin (30g)', brand:true },
+  { names:['oikos'], cal:75, p:8.5, c:7, f:1.5, unit:'unit', label:'Oikos 0% (125g)', brand:true },
+  { names:['skyr arla','arla skyr'], cal:63, p:11, c:4, f:0.2, unit:'g', label:'Skyr Arla', brand:true },
+
+  // BOISSONS MARQUE
+  { names:['coca cola','coca-cola','coca','coke'], cal:42, p:0, c:10.6, f:0, unit:'ml', label:'Coca-Cola', brand:true },
+  { names:['coca zero','coca-cola zero','coke zero'], cal:0.4, p:0, c:0.1, f:0, unit:'ml', label:'Coca Zero', brand:true },
+  { names:['pepsi'], cal:41, p:0, c:10.4, f:0, unit:'ml', label:'Pepsi', brand:true },
+  { names:['fanta'], cal:42, p:0, c:10.5, f:0, unit:'ml', label:'Fanta', brand:true },
+  { names:['sprite'], cal:40, p:0, c:10.1, f:0, unit:'ml', label:'Sprite', brand:true },
+  { names:['red bull'], cal:43, p:0, c:11, f:0, unit:'ml', label:'Red Bull', brand:true },
+  { names:['monster'], cal:47, p:0, c:11, f:0, unit:'ml', label:'Monster Energy', brand:true },
+  { names:['innocent smoothie','innocent'], cal:48, p:0.5, c:11, f:0, unit:'ml', label:'Innocent Smoothie', brand:true },
+
+  // NUTRITION SPORTIVE MARQUE
+  { names:['quest bar'], cal:200, p:21, c:22, f:7, unit:'unit', label:'Quest Bar (60g)', brand:true },
+  { names:['grenade','carb killa'], cal:223, p:23.5, c:16, f:7, unit:'unit', label:'Grenade Carb Killa (60g)', brand:true },
+  { names:['myprotein','my protein'], cal:397, p:75, c:9, f:7, unit:'g', label:'MyProtein Whey', brand:true },
+  { names:['optimum nutrition','gold standard'], cal:121, p:24, c:3, f:1.5, unit:'unit', label:'ON Gold Standard (1 scoop 30g)', brand:true },
+
+  // BOULANGERIE / VIENNOISERIE
+  { names:['pain au chocolat'], cal:363, p:6.5, c:40, f:20, unit:'unit', label:'Pain au chocolat (85g)', brand:true },
+  { names:['croissant'], cal:281, p:5.4, c:26, f:17, unit:'unit', label:'Croissant (67g)', brand:true },
+  { names:['madeleine'], cal:122, p:2, c:17.5, f:5, unit:'unit', label:'Madeleine (30g)', brand:true },
+
+  // FAST FOOD
+  { names:['big mac'], cal:563, p:25.9, c:43, f:33, unit:'unit', label:'Big Mac', brand:true },
+  { names:['mcchicken','mc chicken'], cal:388, p:15, c:40, f:18, unit:'unit', label:'McChicken', brand:true },
+  { names:['mcnuggets','nuggets mcdonald'], cal:270, p:14, c:18, f:15, unit:'unit', label:'McNuggets x6', brand:true },
+  { names:['whopper'], cal:630, p:29, c:49, f:34, unit:'unit', label:'Whopper Burger King', brand:true },
+  { names:['pizza margherita','pizza margarita'], cal:250, p:11, c:34, f:8, unit:'g', label:'Pizza Margherita', brand:true },
+];
+
+// ═══════════════════════════════════════════════
+//  FOOD DATABASE — 200+ aliments
+// ═══════════════════════════════════════════════
+const FOOD_DB = [
+  // OEUFS & PRODUITS LAITIERS
+  { names:['oeuf dur','hard boiled egg'], cal:78, p:6.3, c:0.6, f:5.3, unit:'unit', label:'Oeuf dur' },
+  { names:['oeuf','oeufs','egg','eggs','oeuf brouillé'], cal:70, p:6, c:0.4, f:5, unit:'unit', label:'Oeuf' },
+  { names:['blanc d\'oeuf','blanc d\'oeufs','egg white'], cal:17, p:3.6, c:0.2, f:0.1, unit:'unit', label:'Blanc d\'oeuf' },
+  { names:['lait entier','whole milk'], cal:61, p:3.2, c:4.7, f:3.3, unit:'ml', label:'Lait entier' },
+  { names:['lait demi-écrémé','lait','milk'], cal:42, p:3.4, c:5, f:1, unit:'ml', label:'Lait demi-écrémé' },
+  { names:['lait écrémé','skimmed milk'], cal:31, p:3.4, c:4.7, f:0.1, unit:'ml', label:'Lait écrémé' },
+  { names:['yaourt grec','greek yogurt'], cal:97, p:9, c:3.6, f:5, unit:'g', label:'Yaourt grec' },
+  { names:['yaourt nature','plain yogurt'], cal:59, p:3.5, c:7, f:1.5, unit:'g', label:'Yaourt nature' },
+  { names:['fromage blanc','cottage cheese'], cal:73, p:11, c:4, f:1, unit:'g', label:'Fromage blanc 0%' },
+  { names:['skyr'], cal:63, p:11, c:4, f:0.2, unit:'g', label:'Skyr' },
+  { names:['fromage','cheese','emmental','gruyère','cheddar','gouda'], cal:380, p:25, c:1, f:31, unit:'g', label:'Fromage' },
+  { names:['parmesan'], cal:431, p:38, c:0, f:29, unit:'g', label:'Parmesan' },
+  { names:['mozzarella'], cal:280, p:19, c:1, f:22, unit:'g', label:'Mozzarella' },
+  { names:['ricotta'], cal:174, p:11, c:3, f:13, unit:'g', label:'Ricotta' },
+  { names:['beurre','butter'], cal:717, p:0.5, c:0, f:81, unit:'g', label:'Beurre' },
+  { names:['crème fraîche','creme fraiche'], cal:300, p:2, c:3, f:30, unit:'g', label:'Crème fraîche' },
+  { names:['crème légère'], cal:170, p:2.5, c:4, f:16, unit:'g', label:'Crème légère' },
+
+  // VIANDES
+  { names:['blanc de poulet','filet de poulet','poitrine de poulet','chicken breast'], cal:165, p:31, c:0, f:3.6, unit:'g', label:'Blanc de poulet' },
+  { names:['cuisse de poulet','chicken thigh'], cal:209, p:26, c:0, f:11, unit:'g', label:'Cuisse de poulet' },
+  { names:['poulet rôti','roast chicken'], cal:195, p:29, c:0, f:8.5, unit:'g', label:'Poulet rôti' },
+  { names:['poulet','chicken'], cal:165, p:31, c:0, f:3.6, unit:'g', label:'Poulet' },
+  { names:['dinde','turkey','blanc de dinde'], cal:189, p:29, c:0, f:7, unit:'g', label:'Dinde' },
+  { names:['boeuf haché','ground beef','viande hachée'], cal:250, p:22, c:0, f:18, unit:'g', label:'Bœuf haché (5%)' },
+  { names:['steak','boeuf','beef','entrecôte'], cal:250, p:26, c:0, f:17, unit:'g', label:'Bœuf' },
+  { names:['veau'], cal:175, p:26, c:0, f:7, unit:'g', label:'Veau' },
+  { names:['agneau','lamb'], cal:294, p:25, c:0, f:21, unit:'g', label:'Agneau' },
+  { names:['porc','pork','filet de porc'], cal:242, p:27, c:0, f:14, unit:'g', label:'Porc' },
+  { names:['jambon blanc','ham'], cal:107, p:17, c:2, f:4, unit:'g', label:'Jambon blanc' },
+  { names:['jambon cru','prosciutto','serrano'], cal:270, p:21, c:1, f:20, unit:'g', label:'Jambon cru' },
+  { names:['merguez'], cal:280, p:14, c:2, f:24, unit:'unit', label:'Merguez (1 saucisse 50g)' },
+  { names:['saucisse'], cal:260, p:11, c:2, f:23, unit:'unit', label:'Saucisse (60g)' },
+  { names:['lardons','bacon'], cal:337, p:12, c:0, f:32, unit:'g', label:'Lardons' },
+  { names:['kefta','köfte'], cal:250, p:18, c:5, f:18, unit:'g', label:'Kefta' },
+
+  // POISSONS & FRUITS DE MER
+  { names:['thon en boite','thon','tuna'], cal:132, p:29, c:0, f:1, unit:'g', label:'Thon (en boite)' },
+  { names:['saumon','salmon'], cal:208, p:20, c:0, f:13, unit:'g', label:'Saumon' },
+  { names:['saumon fumé'], cal:172, p:22, c:0, f:9, unit:'g', label:'Saumon fumé' },
+  { names:['sardine','sardines'], cal:208, p:25, c:0, f:11, unit:'g', label:'Sardines' },
+  { names:['cabillaud','cod','merlan','lieu'], cal:82, p:18, c:0, f:0.7, unit:'g', label:'Cabillaud' },
+  { names:['tilapia'], cal:128, p:26, c:0, f:2.7, unit:'g', label:'Tilapia' },
+  { names:['crevettes','shrimp'], cal:99, p:24, c:0.2, f:0.3, unit:'g', label:'Crevettes' },
+  { names:['calmar','squid'], cal:92, p:15.6, c:3.1, f:1.4, unit:'g', label:'Calmar' },
+  { names:['maquereau','mackerel'], cal:205, p:19, c:0, f:14, unit:'g', label:'Maquereau' },
+  { names:['anchois'], cal:210, p:29, c:0, f:10, unit:'g', label:'Anchois' },
+
+  // LÉGUMINEUSES
+  { names:['lentilles vertes','lentilles','lentils'], cal:116, p:9, c:20, f:0.4, unit:'g', label:'Lentilles (cuites)' },
+  { names:['lentilles corail','red lentils'], cal:116, p:8.9, c:20, f:0.4, unit:'g', label:'Lentilles corail' },
+  { names:['pois chiches','chickpeas','pois chiche'], cal:164, p:8.9, c:27, f:2.6, unit:'g', label:'Pois chiches (cuits)' },
+  { names:['haricots rouges','red beans','kidney beans'], cal:127, p:8.7, c:22, f:0.5, unit:'g', label:'Haricots rouges (cuits)' },
+  { names:['haricots blancs','white beans','flageolets'], cal:139, p:9.7, c:25, f:0.5, unit:'g', label:'Haricots blancs' },
+  { names:['haricots noirs','black beans'], cal:132, p:8.9, c:23.7, f:0.5, unit:'g', label:'Haricots noirs' },
+  { names:['edamame','soja vert'], cal:122, p:11, c:9.9, f:5.2, unit:'g', label:'Edamame' },
+  { names:['tofu'], cal:76, p:8, c:1.9, f:4.8, unit:'g', label:'Tofu' },
+  { names:['tempeh'], cal:193, p:19, c:9.4, f:11, unit:'g', label:'Tempeh' },
+  { names:['bessara','bissara'], cal:160, p:9, c:25, f:3, unit:'g', label:'Bessara (100g)' },
+
+  // CÉRÉALES & FÉCULENTS
+  { names:['riz basmati','riz blanc','riz cuit','riz'], cal:130, p:2.7, c:28, f:0.3, unit:'g', label:'Riz blanc (cuit)' },
+  { names:['riz brun','riz complet','brown rice'], cal:111, p:2.6, c:23, f:0.9, unit:'g', label:'Riz complet (cuit)' },
+  { names:['flocons d\'avoine','avoine','oats','porridge'], cal:389, p:17, c:66, f:7, unit:'g', label:'Flocons d\'avoine (crus)' },
+  { names:['pain complet','wholemeal bread','pain aux céréales'], cal:247, p:11, c:41, f:4, unit:'g', label:'Pain complet' },
+  { names:['pain de mie','sandwich bread'], cal:265, p:8, c:47, f:4, unit:'g', label:'Pain de mie' },
+  { names:['tranche de pain','slice of bread'], cal:80, p:2.7, c:15, f:1, unit:'unit', label:'Tranche de pain' },
+  { names:['baguette','pain blanc','pain'], cal:265, p:9, c:49, f:3.2, unit:'g', label:'Baguette' },
+  { names:['khobz','pain marocain'], cal:270, p:9, c:55, f:2, unit:'g', label:'Khobz (pain marocain)' },
+  { names:['msemen','msmen'], cal:280, p:6, c:45, f:8, unit:'unit', label:'Msemen (1 pièce 80g)' },
+  { names:['rghaif','meloui'], cal:240, p:5, c:38, f:8, unit:'unit', label:'Rghaif (1 pièce 80g)' },
+  { names:['baghrir'], cal:120, p:4, c:22, f:2, unit:'unit', label:'Baghrir (1 crêpe 60g)' },
+  { names:['pâtes','pasta','spaghetti','penne','tagliatelles','linguine'], cal:131, p:5, c:25, f:1.1, unit:'g', label:'Pâtes (cuites)' },
+  { names:['pâtes sèches','pasta dry'], cal:352, p:13, c:71, f:1.5, unit:'g', label:'Pâtes (crues)' },
+  { names:['quinoa'], cal:120, p:4.4, c:22, f:1.9, unit:'g', label:'Quinoa (cuit)' },
+  { names:['couscous','semoule'], cal:112, p:3.8, c:23, f:0.2, unit:'g', label:'Couscous (cuit)' },
+  { names:['boulgour','bulgur'], cal:83, p:3.1, c:18.6, f:0.2, unit:'g', label:'Boulgour (cuit)' },
+  { names:['pomme de terre','potato','patate'], cal:163, p:4.3, c:37, f:0.2, unit:'unit', label:'Pomme de terre (moy. 150g)' },
+  { names:['patate douce','sweet potato'], cal:86, p:1.6, c:20, f:0.1, unit:'g', label:'Patate douce' },
+  { names:['tortilla wrap','wrap','tortilla'], cal:218, p:5.5, c:38, f:5, unit:'unit', label:'Tortilla (45g)' },
+  { names:['granola','muesli'], cal:471, p:10, c:64, f:20, unit:'g', label:'Granola' },
+  { names:['galette de riz','rice cake'], cal:390, p:7, c:82, f:2.8, unit:'unit', label:'Galette de riz (9g)' },
+
+  // FRUITS
+  { names:['banane','banana'], cal:105, p:1.3, c:27, f:0.4, unit:'unit', label:'Banane' },
+  { names:['pomme','apple'], cal:95, p:0.5, c:25, f:0.3, unit:'unit', label:'Pomme' },
+  { names:['orange'], cal:62, p:1.2, c:15, f:0.2, unit:'unit', label:'Orange' },
+  { names:['mandarine','clementine','clémentine'], cal:35, p:0.6, c:9, f:0.2, unit:'unit', label:'Mandarine' },
+  { names:['pamplemousse','grapefruit'], cal:52, p:0.9, c:13, f:0.1, unit:'unit', label:'Pamplemousse' },
+  { names:['citron','lemon'], cal:29, p:1.1, c:9, f:0.3, unit:'unit', label:'Citron' },
+  { names:['tomate cerise','tomates cerises','cherry tomato','cherry tomatoes'], cal:3, p:0.1, c:0.6, f:0.03, unit:'unit', label:'Tomate cerise' },
+  { names:['tomate','tomates','tomatoes'], cal:22, p:1.1, c:4.8, f:0.2, unit:'unit', label:'Tomate' },
+  { names:['fraise','fraises','strawberry','strawberries'], cal:4, p:0.1, c:1, f:0.04, unit:'unit', label:'Fraise' },
+  { names:['framboise','framboises','raspberry'], cal:52, p:1.2, c:12, f:0.7, unit:'g', label:'Framboises' },
+  { names:['myrtille','myrtilles','blueberry','blueberries'], cal:57, p:0.7, c:14, f:0.3, unit:'g', label:'Myrtilles' },
+  { names:['raisin','raisins','grape','grapes'], cal:69, p:0.7, c:18, f:0.2, unit:'g', label:'Raisins' },
+  { names:['mangue','mango'], cal:60, p:0.8, c:15, f:0.4, unit:'g', label:'Mangue' },
+  { names:['ananas','pineapple'], cal:50, p:0.5, c:13, f:0.1, unit:'g', label:'Ananas' },
+  { names:['kiwi'], cal:41, p:0.8, c:10, f:0.4, unit:'unit', label:'Kiwi' },
+  { names:['poire','pear'], cal:57, p:0.4, c:15, f:0.1, unit:'unit', label:'Poire' },
+  { names:['pêche','peach'], cal:39, p:0.9, c:10, f:0.3, unit:'unit', label:'Pêche' },
+  { names:['abricot','apricot'], cal:11, p:0.3, c:3, f:0.1, unit:'unit', label:'Abricot' },
+  { names:['figue','fig'], cal:37, p:0.4, c:10, f:0.1, unit:'unit', label:'Figue' },
+  { names:['datte','dates'], cal:23, p:0.2, c:6.3, f:0, unit:'unit', label:'Datte' },
+  { names:['avocat','avocado'], cal:234, p:3, c:12, f:21, unit:'unit', label:'Avocat (entier)' },
+  { names:['pastèque','watermelon'], cal:30, p:0.6, c:7.6, f:0.2, unit:'g', label:'Pastèque' },
+  { names:['melon'], cal:34, p:0.8, c:8, f:0.2, unit:'g', label:'Melon' },
+
+  // LÉGUMES
+  { names:['brocoli','broccoli'], cal:34, p:2.8, c:7, f:0.4, unit:'g', label:'Brocoli' },
+  { names:['épinards','spinach'], cal:23, p:2.9, c:3.6, f:0.4, unit:'g', label:'Épinards' },
+  { names:['carotte','carrot','carottes'], cal:41, p:0.9, c:10, f:0.2, unit:'g', label:'Carotte' },
+  { names:['concombre','cucumber'], cal:15, p:0.7, c:3.6, f:0.1, unit:'g', label:'Concombre' },
+  { names:['courgette','zucchini'], cal:17, p:1.2, c:3.1, f:0.3, unit:'g', label:'Courgette' },
+  { names:['poivron rouge','red pepper'], cal:31, p:1, c:7, f:0.3, unit:'g', label:'Poivron rouge' },
+  { names:['poivron vert','green pepper'], cal:20, p:0.9, c:4.6, f:0.2, unit:'g', label:'Poivron vert' },
+  { names:['poivron','bell pepper'], cal:31, p:1, c:7, f:0.3, unit:'g', label:'Poivron' },
+  { names:['oignon','onion'], cal:40, p:1.1, c:9.3, f:0.1, unit:'g', label:'Oignon' },
+  { names:['ail','garlic'], cal:149, p:6.4, c:33, f:0.5, unit:'g', label:'Ail' },
+  { names:['champignon','champignons','mushroom','mushrooms'], cal:22, p:3.1, c:3.3, f:0.3, unit:'g', label:'Champignons' },
+  { names:['salade verte','laitue','lettuce','roquette','mâche'], cal:15, p:1.4, c:2.9, f:0.2, unit:'g', label:'Salade verte' },
+  { names:['haricots verts','green beans'], cal:31, p:1.8, c:7, f:0.1, unit:'g', label:'Haricots verts' },
+  { names:['asperge','asperges','asparagus'], cal:20, p:2.2, c:3.9, f:0.1, unit:'g', label:'Asperges' },
+  { names:['chou-fleur','cauliflower'], cal:25, p:1.9, c:5, f:0.3, unit:'g', label:'Chou-fleur' },
+  { names:['chou','cabbage','chou blanc'], cal:25, p:1.3, c:5.8, f:0.1, unit:'g', label:'Chou' },
+  { names:['céleri','celery'], cal:16, p:0.7, c:3, f:0.2, unit:'g', label:'Céleri' },
+  { names:['aubergine','eggplant'], cal:25, p:1, c:5.9, f:0.2, unit:'g', label:'Aubergine' },
+  { names:['maïs','corn'], cal:86, p:3.3, c:19, f:1.4, unit:'g', label:'Maïs' },
+  { names:['betterave','beet'], cal:43, p:1.6, c:10, f:0.2, unit:'g', label:'Betterave' },
+  { names:['zaalouk'], cal:120, p:2, c:15, f:6, unit:'g', label:'Zaalouk' },
+  { names:['taktouka'], cal:80, p:2, c:10, f:4, unit:'g', label:'Taktouka' },
+
+  // FRUITS SECS & NOIX
+  { names:['amandes','almonds'], cal:579, p:21, c:22, f:50, unit:'g', label:'Amandes' },
+  { names:['noix','walnuts'], cal:654, p:15, c:14, f:65, unit:'g', label:'Noix' },
+  { names:['noix de cajou','cashews'], cal:553, p:18, c:30, f:44, unit:'g', label:'Noix de cajou' },
+  { names:['noix de macadamia','macadamia'], cal:718, p:7.9, c:14, f:76, unit:'g', label:'Macadamia' },
+  { names:['pistache','pistaches'], cal:562, p:20, c:28, f:45, unit:'g', label:'Pistaches' },
+  { names:['cacahuètes','peanuts'], cal:567, p:26, c:16, f:49, unit:'g', label:'Cacahuètes' },
+  { names:['beurre de cacahuète','peanut butter'], cal:588, p:25, c:20, f:50, unit:'g', label:'Beurre de cacahuète' },
+  { names:['beurre d\'amande','almond butter'], cal:614, p:21, c:19, f:56, unit:'g', label:'Beurre d\'amande' },
+  { names:['noisette','noisettes','hazelnuts'], cal:628, p:15, c:17, f:61, unit:'g', label:'Noisettes' },
+  { names:['graines de chia','chia'], cal:486, p:17, c:42, f:31, unit:'g', label:'Graines de chia' },
+  { names:['graines de lin','flaxseed'], cal:534, p:18, c:29, f:42, unit:'g', label:'Graines de lin' },
+  { names:['graines de tournesol','sunflower seeds'], cal:584, p:21, c:20, f:51, unit:'g', label:'Graines de tournesol' },
+  { names:['raisins secs','sultanas','dried raisins'], cal:299, p:3.1, c:79, f:0.5, unit:'g', label:'Raisins secs' },
+
+  // MATIÈRES GRASSES
+  { names:['huile d\'olive','olive oil'], cal:884, p:0, c:0, f:100, unit:'g', label:'Huile d\'olive' },
+  { names:['huile de coco','coconut oil'], cal:862, p:0, c:0, f:100, unit:'g', label:'Huile de coco' },
+  { names:['huile','oil'], cal:884, p:0, c:0, f:100, unit:'g', label:'Huile végétale' },
+  { names:['mayonnaise','mayo'], cal:680, p:1, c:0.6, f:75, unit:'g', label:'Mayonnaise' },
+  { names:['vinaigrette','dressing'], cal:450, p:0, c:5, f:48, unit:'g', label:'Vinaigrette' },
+
+  // PLATS MAROCAINS
+  { names:['harira'], cal:175, p:8, c:25, f:5, unit:'g', label:'Harira (bol 250ml)' },
+  { names:['couscous marocain','couscous tfaya'], cal:380, p:20, c:48, f:12, unit:'g', label:'Couscous marocain (portion)' },
+  { names:['tajine poulet','tajine'], cal:200, p:20, c:10, f:10, unit:'g', label:'Tajine poulet (100g)' },
+  { names:['pastilla','bastilla'], cal:300, p:17, c:30, f:12, unit:'g', label:'Pastilla (100g)' },
+  { names:['chermoula'], cal:120, p:2, c:8, f:9, unit:'g', label:'Chermoula' },
+  { names:['seffa'], cal:380, p:10, c:70, f:8, unit:'g', label:'Seffa (100g)' },
+
+  // NUTRITION SPORTIVE
+  { names:['whey protéine','whey','protéine whey','protein powder'], cal:120, p:24, c:3, f:1.5, unit:'unit', label:'Whey (1 scoop 30g)' },
+  { names:['caséine','casein'], cal:115, p:24, c:2, f:1, unit:'unit', label:'Caséine (1 scoop 30g)' },
+  { names:['barre protéinée','protein bar'], cal:200, p:20, c:22, f:7, unit:'unit', label:'Barre protéinée (60g)' },
+  { names:['créatine','creatine'], cal:0, p:0, c:0, f:0, unit:'unit', label:'Créatine (1 dose 5g)' },
+  { names:['bcaa'], cal:25, p:6, c:0, f:0, unit:'unit', label:'BCAA (1 dose)' },
+
+  // BOISSONS
+  { names:['eau'], cal:0, p:0, c:0, f:0, unit:'ml', label:'Eau' },
+  { names:['thé vert','green tea'], cal:1, p:0, c:0.2, f:0, unit:'ml', label:'Thé vert' },
+  { names:['thé','tea'], cal:1, p:0, c:0.2, f:0, unit:'ml', label:'Thé' },
+  { names:['café','coffee'], cal:2, p:0.3, c:0, f:0, unit:'ml', label:'Café' },
+  { names:['jus d\'orange','orange juice'], cal:45, p:0.7, c:10, f:0.2, unit:'ml', label:'Jus d\'orange' },
+  { names:['lait d\'amande','almond milk'], cal:15, p:0.4, c:0.3, f:1.1, unit:'ml', label:'Lait d\'amande' },
+  { names:['lait d\'avoine','oat milk'], cal:46, p:1.3, c:6.5, f:1.5, unit:'ml', label:'Lait d\'avoine' },
+  { names:['lait de coco','coconut milk'], cal:230, p:2.3, c:5.5, f:24, unit:'ml', label:'Lait de coco' },
+  { names:['smoothie','jus'], cal:45, p:1, c:10, f:0, unit:'ml', label:'Smoothie/Jus' },
+  { names:['vin rouge','red wine'], cal:85, p:0.1, c:2.6, f:0, unit:'ml', label:'Vin rouge' },
+  { names:['bière','beer'], cal:43, p:0.5, c:3.6, f:0, unit:'ml', label:'Bière' },
+
+  // SAUCES & CONDIMENTS
+  { names:['ketchup'], cal:100, p:1.3, c:24, f:0.1, unit:'g', label:'Ketchup' },
+  { names:['moutarde','mustard'], cal:66, p:4.4, c:6, f:4, unit:'g', label:'Moutarde' },
+  { names:['sauce soja','soy sauce'], cal:53, p:8, c:4.9, f:0.6, unit:'g', label:'Sauce soja' },
+  { names:['houmous','hummus'], cal:166, p:8, c:14, f:9.6, unit:'g', label:'Houmous' },
+  { names:['guacamole'], cal:160, p:2, c:9, f:15, unit:'g', label:'Guacamole' },
+  { names:['miel','honey'], cal:304, p:0.3, c:82, f:0, unit:'g', label:'Miel' },
+  { names:['confiture','jam'], cal:250, p:0.5, c:65, f:0, unit:'g', label:'Confiture' },
+  { names:['sucre','sugar'], cal:387, p:0, c:100, f:0, unit:'g', label:'Sucre' },
+  { names:['chocolat noir','dark chocolate'], cal:546, p:5, c:60, f:31, unit:'g', label:'Chocolat noir' },
+  { names:['chocolat au lait','milk chocolate'], cal:535, p:7.5, c:58, f:30, unit:'g', label:'Chocolat au lait' },
+];
+
+// ═══════════════════════════════════════════════
+//  NLP PARSER — improved with number words + fuzzy
+// ═══════════════════════════════════════════════
+function normText(s) {
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/['''`]/g,"'").trim();
+}
+
+// Number words (FR + EN)
+const NUM_WORDS = {
+  'un':1,'une':1,'deux':2,'trois':3,'quatre':4,'cinq':5,
+  'six':6,'sept':7,'huit':8,'neuf':9,'dix':10,'douze':12,
+  'one':1,'two':2,'three':3,'four':4,'five':5,
+  'six':6,'seven':7,'eight':8,'nine':9,'ten':10,'twelve':12,
+};
+
+const FRACTIONS = {
+  'demi':0.5,'moitie':0.5,'half':0.5,'quart':0.25,'quarter':0.25,
+  'tiers':1/3,'third':1/3,'trois quarts':0.75,'3/4':0.75,
+  '1/2':0.5,'1/3':1/3,'1/4':0.25,'2/3':2/3,
+};
+
+const UNITS_G  = ['grammes','gramme','grams','gram','gr','g'];
+const UNITS_ML = ['millilitres','millilitre','litres','litre','cl','ml','l'];
+const UNIT_TO_G = {
+  'cuillere a soupe':15,'cuilleres a soupe':15,'cs':15,'tablespoon':15,'tbsp':15,
+  'cuillere a cafe':5,'cuilleres a cafe':5,'cc':5,'teaspoon':5,'tsp':5,
+  'tranches':30,'tranche':30,'slices':30,'slice':30,
+  'portions':150,'portion':150,
+  'verres':250,'verre':250,'cup':240,'cups':240,'tasses':240,'tasse':240,
+  'bols':350,'bol':350,'bowls':350,'bowl':350,
+  'poignees':30,'poignee':30,'handful':30,'handfuls':30,
+  'scoops':30,'scoop':30,
+  'boites':120,'boite':120,'boites':120,'cans':120,'can':120,
+  'sachets':30,'sachet':30,
+  'paquets':100,'paquet':100,
+  'tranches':30,'tranche':30,
+};
+// Longer unit keys first so they match before shorter substrings
+const UNIT_KEYS_SORTED = Object.keys(UNIT_TO_G).sort((a,b)=>b.length-a.length);
+
+function parseQuantityAndUnit(raw) {
+  let token = raw.trim();
+  const norm = normText(token);
+
+  // 1. Fractions (demi, 1/2, ...)
+  for (const [frac, val] of Object.entries(FRACTIONS)) {
+    const re = new RegExp(`^${frac}(?:\\s*(?:de|d'|d'|et demi)?\\s*)`, 'i');
+    if (normText(token).startsWith(frac)) {
+      return { qty: val, unit:'unit', rest: token.slice(frac.length).replace(/^\s*(de|d'|d')\s*/i,'').trim() };
+    }
+  }
+
+  // 2. Number word
+  for (const [word, val] of Object.entries(NUM_WORDS)) {
+    const re = new RegExp(`^${word}\\b`, 'i');
+    if (normText(token).match(re)) {
+      const rest = token.slice(word.length).replace(/^\s*(et demi)?\s*/i,'').trim();
+      // Check for "et demi" after number word
+      const halfMatch = norm.match(new RegExp(`^${word}\\s+et\\s+demi`, 'i'));
+      const qty = halfMatch ? val + 0.5 : val;
+      return parseUnitFromRest(qty, rest);
+    }
+  }
+
+  // 3. Numeric quantity
+  const numMatch = token.match(/^(\d+(?:[.,]\d+)?)\s*/);
+  if (numMatch) {
+    const qty = parseFloat(numMatch[1].replace(',','.'));
+    const rest = token.slice(numMatch[0].length);
+    return parseUnitFromRest(qty, rest);
+  }
+
+  // 4. "un peu de" → 20g
+  if (/^un peu de?\s*/i.test(token)) {
+    return { qty:20, unit:'g', rest: token.replace(/^un peu de?\s*/i,'') };
+  }
+
+  // Default: qty=1, no unit
+  return { qty:1, unit:'unit', rest: token };
+}
+
+function parseUnitFromRest(qty, rest) {
+  const norm = normText(rest);
+
+  // Grams
+  for (const u of UNITS_G) {
+    if (norm.startsWith(u)) {
+      return { qty, unit:'g', rest: rest.slice(u.length).replace(/^\s*(de|d'|d')\s*/i,'').trim() };
+    }
+  }
+  // ML
+  for (const u of UNITS_ML) {
+    if (norm.startsWith(u)) {
+      let ml = qty;
+      if (u==='cl') ml = qty*10;
+      if (u==='l'||u==='litre'||u==='litres') ml = qty*1000;
+      return { qty:ml, unit:'ml', rest: rest.slice(u.length).replace(/^\s*(de|d'|d')\s*/i,'').trim() };
+    }
+  }
+  // Named units
+  for (const u of UNIT_KEYS_SORTED) {
+    if (norm.startsWith(u)) {
+      const grams = qty * UNIT_TO_G[u];
+      return { qty:grams, unit:'g', rest: rest.slice(u.length).replace(/^\s*(de|d'|d')\s*/i,'').trim() };
+    }
+  }
+
+  return { qty, unit:'unit', rest };
+}
+
+// Simple fuzzy match: returns true if edit distance ≤ threshold
+function levenshtein(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  const m = a.length, n = b.length;
+  const dp = Array.from({length:m+1},(_,i)=>Array.from({length:n+1},(_,j)=>i===0?j:j===0?i:0));
+  for (let i=1;i<=m;i++) for (let j=1;j<=n;j++)
+    dp[i][j] = a[i-1]===b[j-1] ? dp[i-1][j-1] : 1+Math.min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1]);
+  return dp[m][n];
+}
+
+function findFood(text) {
+  const norm = normText(text);
+  if (!norm) return null;
+
+  // 1. Check BRAND_DB first — always wins if matched
+  for (const food of BRAND_DB) {
+    for (const name of food.names) {
+      if (norm.includes(normText(name))) return food;
+    }
+  }
+
+  // 2. Check FOOD_DB — longest substring match wins
+  let best = null, bestScore = 0;
+  for (const food of FOOD_DB) {
+    for (const name of food.names) {
+      const nn = normText(name);
+      if (norm.includes(nn)) {
+        if (nn.length > bestScore) { best = food; bestScore = nn.length; }
+      }
+    }
+  }
+  if (best) return best;
+
+  // 3. Fuzzy fallback — for short words (≤10 chars), try levenshtein distance ≤ 2
+  if (norm.split(' ').some(w => w.length >= 4)) {
+    let fuzzyBest = null, fuzzyScore = 99;
+    for (const food of [...BRAND_DB, ...FOOD_DB]) {
+      for (const name of food.names) {
+        const nn = normText(name);
+        const words = nn.split(' ');
+        const queryWords = norm.split(' ');
+        for (const qw of queryWords) {
+          if (qw.length < 4) continue;
+          for (const fw of words) {
+            if (fw.length < 4) continue;
+            const d = levenshtein(qw, fw);
+            if (d <= 2 && d < fuzzyScore) {
+              fuzzyBest = food; fuzzyScore = d;
+            }
+          }
+        }
+      }
+    }
+    if (fuzzyBest) return fuzzyBest;
+  }
+  return null;
+}
+
+function calcMacros(food, qty, unit) {
+  let f;
+  if (food.unit === 'unit') f = qty;
+  else if (food.unit === 'g') f = unit==='g' ? qty/100 : unit==='ml' ? qty/100 : qty;
+  else if (food.unit === 'ml') f = unit==='ml' ? qty/100 : qty/100;
+  else f = qty;
+  return {
+    cal: Math.round(food.cal * f),
+    p:   Math.round(food.p   * f * 10)/10,
+    c:   Math.round(food.c   * f * 10)/10,
+    f:   Math.round(food.f   * f * 10)/10,
+  };
+}
+
+function parseMealText(text) {
+  const parts = text.split(/[+,]|\s+et\s+|\s+and\s+/i).map(s=>s.trim()).filter(Boolean);
+  return parts.map(part => {
+    const {qty, unit, rest} = parseQuantityAndUnit(part);
+    const food = findFood(rest || part);
+    if (food) {
+      const macros = calcMacros(food, qty, unit);
+      const qLabel = unit==='g' ? `${qty}g` : unit==='ml' ? `${qty}ml` : `${qty}×`;
+      return { name:`${qLabel} ${food.label}`, macros, found:true, isBrand:!!food.brand };
+    }
+    return { name: rest || part, macros:null, found:false };
+  });
+}
+
+// ═══════════════════════════════════════════════
+//  TDEE & MACROS
+// ═══════════════════════════════════════════════
+function calcTDEE({weight,height,age,gender,activity}) {
+  const bmr = gender==='H'
+    ? 10*weight + 6.25*height - 5*age + 5
+    : 10*weight + 6.25*height - 5*age - 161;
+  const mult = {sedentary:1.2,light:1.375,moderate:1.55,active:1.725,vactive:1.9};
+  return Math.round(bmr * (mult[activity]||1.375));
+}
+function calcTargetMacros({weight,goal}, tdee) {
+  let cal = tdee, prot, carb, fat;
+  if      (goal==='lose')   { cal=tdee-500; prot=Math.round(weight*2.2); fat=Math.round(weight*1); }
+  else if (goal==='gain')   { cal=tdee+300; prot=Math.round(weight*2.2); fat=Math.round(weight*1.2); }
+  else if (goal==='recomp') { cal=tdee;     prot=Math.round(weight*2.5); fat=Math.round(weight*1); }
+  else                      { cal=tdee;     prot=Math.round(weight*1.6); fat=Math.round(weight*1); }
+  carb = Math.max(50, Math.round((cal - prot*4 - fat*9)/4));
+  return {calTarget:cal, prot, carb, fat};
+}
+
+// ═══════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════
+let STATE = { profile:null, targets:null, tdee:0, logs:{} };
+const MEAL_NAMES = ['🌅 Petit-déjeuner','☀️ Déjeuner','🌙 Dîner','🍎 Collations'];
+const MEAL_IDS   = ['breakfast','lunch','dinner','snacks'];
+
+function saveState() { saveLocalState(); scheduleSync(); }
+function loadState() { loadLocalState(); }
+function getDayLog(dk) {
+  if (!STATE.logs[dk]) STATE.logs[dk]={meals:[[],[],[],[]],water:0};
+  return STATE.logs[dk];
+}
+
+let currentDate = new Date();
+function dateKey(d) { return d.toISOString().split('T')[0]; }
+function formatDate(d) {
+  const days=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  const mons=['Jan','Fév','Mar','Avr','Mai','Jun','Jul','Aoû','Sep','Oct','Nov','Déc'];
+  const today=new Date(); today.setHours(0,0,0,0);
+  const dd=new Date(d); dd.setHours(0,0,0,0);
+  const diff=(dd-today)/86400000;
+  if(diff===0) return 'Aujourd\'hui';
+  if(diff===-1) return 'Hier';
+  if(diff===1) return 'Demain';
+  return `${days[d.getDay()]} ${d.getDate()} ${mons[d.getMonth()]}`;
+}
+function changeDay(delta) { currentDate=new Date(currentDate.getTime()+delta*86400000); renderHome(); }
+
+// ═══════════════════════════════════════════════
+//  ONBOARDING
+// ═══════════════════════════════════════════════
+let obStep=0, obData={};
+const OB=[
+  ()=>`
+    <div class="ob-title">Parle-moi de toi 👋</div>
+    <div class="form-group"><label>Prénom</label>
+      <input type="text" id="ob-name" placeholder="Ex: Amine" value="${obData.name||''}">
+    </div>
+    <div class="row2">
+      <div class="form-group"><label>Âge</label>
+        <input type="number" id="ob-age" placeholder="25" value="${obData.age||''}" min="14" max="99">
+      </div>
+      <div class="form-group"><label>Sexe</label>
+        <div class="chip-group" id="cg-gender">
+          <div class="chip ${obData.gender==='H'?'selected':''}" onclick="pickChip('gender','H',this)">Homme</div>
+          <div class="chip ${obData.gender==='F'?'selected':''}" onclick="pickChip('gender','F',this)">Femme</div>
+        </div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="form-group"><label>Taille (cm)</label>
+        <input type="number" id="ob-height" placeholder="175" value="${obData.height||''}" min="130" max="230">
+      </div>
+      <div class="form-group"><label>Poids (kg)</label>
+        <input type="number" id="ob-weight" placeholder="75" value="${obData.weight||''}" min="40" max="250" step="0.1">
+      </div>
+    </div>
+    <button class="btn" onclick="obNext()">Continuer →</button>`,
+
+  ()=>`
+    <div class="ob-title">Niveau d'activité 🏃</div>
+    <div class="chip-group" style="flex-direction:column">
+      ${[['sedentary','🪑 Sédentaire','Bureau, peu ou pas de sport'],
+         ['light','🚶 Légèrement actif','1–3 séances / semaine'],
+         ['moderate','🏋️ Modérément actif','3–5 séances / semaine'],
+         ['active','🔥 Très actif','6–7 séances ou travail physique'],
+         ['vactive','⚡ Extrêmement actif','Sport intense + travail physique']]
+        .map(([v,t,d])=>`
+          <div class="chip ${obData.activity===v?'selected':''}" style="border-radius:12px;padding:11px 14px;text-align:left" onclick="pickChip('activity','${v}',this)">
+            <div style="font-weight:600;font-size:13px">${t}</div>
+            <div style="font-size:11px;opacity:.7;margin-top:1px">${d}</div>
+          </div>`).join('')}
+    </div>
+    <button class="btn" style="margin-top:14px" onclick="obNext()">Continuer →</button>
+    <button class="btn btn-outline" onclick="obPrev()">← Retour</button>`,
+
+  ()=>`
+    <div class="ob-title">Ton objectif 🎯</div>
+    <div class="chip-group" style="flex-direction:column">
+      ${[['lose','🔻 Perte de poids','-500 kcal · Hautes protéines'],
+         ['gain','📈 Prise de masse','+300 kcal · Glucides + protéines'],
+         ['recomp','⚖️ Recomposition','Maintien · Max protéines'],
+         ['maintain','✅ Maintien','Équilibre énergétique']]
+        .map(([v,t,d])=>`
+          <div class="chip ${obData.goal===v?'selected':''}" style="border-radius:12px;padding:11px 14px;text-align:left" onclick="pickChip('goal','${v}',this)">
+            <div style="font-weight:600;font-size:13px">${t}</div>
+            <div style="font-size:11px;opacity:.7;margin-top:1px">${d}</div>
+          </div>`).join('')}
+    </div>
+    <button class="btn" style="margin-top:14px" onclick="obNext()">Voir mes résultats →</button>
+    <button class="btn btn-outline" onclick="obPrev()">← Retour</button>`,
+
+  ()=>{
+    const tdee=calcTDEE(obData), t=calcTargetMacros(obData,tdee);
+    const goalTxt={lose:'Déficit 500 kcal · -0.5 kg/semaine',gain:'Surplus 300 kcal · prise de masse',recomp:'Maintien · recomposition',maintain:'Équilibre énergétique'}[obData.goal];
+    return `
+    <div class="ob-title">Tes objectifs, ${obData.name} 🎉</div>
+    <div class="result-box">
+      <div class="result-label">TDEE — dépense quotidienne</div>
+      <div class="result-value">${tdee} <span style="font-size:16px">kcal</span></div>
+    </div>
+    <div class="result-box" style="background:#fff8f0">
+      <div class="result-label" style="color:var(--accent2)">Objectif calorique</div>
+      <div class="result-value" style="color:var(--accent2)">${t.calTarget} <span style="font-size:16px">kcal</span></div>
+      <div class="result-unit">${goalTxt}</div>
+    </div>
+    <div class="macro-preview">
+      <div class="macro-card p"><div class="macro-name">Protéines</div><div class="macro-val">${t.prot}g</div></div>
+      <div class="macro-card c"><div class="macro-name">Glucides</div><div class="macro-val">${t.carb}g</div></div>
+      <div class="macro-card f"><div class="macro-name">Lipides</div><div class="macro-val">${t.fat}g</div></div>
+    </div>
+    <button class="btn" onclick="obFinish(${tdee},${JSON.stringify(t).replace(/"/g,"'")})">Commencer 🚀</button>
+    <button class="btn btn-outline" onclick="obPrev()">← Modifier</button>`;
+  }
+];
+
+function renderOb(){
+  document.getElementById('ob-content').innerHTML=OB[obStep]();
+  [0,1,2,3].forEach(i=>{
+    const el=document.getElementById('sd'+i);
+    el.className='ob-step'+(i<obStep?' done':i===obStep?' active':'');
+  });
+}
+function pickChip(key,val,el){
+  obData[key]=val;
+  el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+function obNext(){
+  if(obStep===0){
+    const n=document.getElementById('ob-name').value.trim();
+    const a=parseInt(document.getElementById('ob-age').value);
+    const h=parseFloat(document.getElementById('ob-height').value);
+    const w=parseFloat(document.getElementById('ob-weight').value);
+    if(!n||!a||!h||!w||!obData.gender) return toast('Remplis tous les champs 👆');
+    Object.assign(obData,{name:n,age:a,height:h,weight:w});
+  } else if(obStep===1&&!obData.activity) return toast('Choisis ton niveau d\'activité');
+  else if(obStep===2&&!obData.goal) return toast('Choisis ton objectif');
+  obStep++; renderOb();
+}
+function obPrev(){ obStep=Math.max(0,obStep-1); renderOb(); }
+function obFinish(tdee,targets){
+  if(typeof targets==='string') targets=JSON.parse(targets.replace(/'/g,'"'));
+  STATE.profile={...obData}; STATE.tdee=tdee; STATE.targets=targets;
+  saveState(); launchApp();
+}
+
+// ═══════════════════════════════════════════════
+//  MAIN APP
+// ═══════════════════════════════════════════════
+function launchApp(){
+  document.getElementById('onboarding').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('bottom-nav').style.display='flex';
+  renderHome();
+}
+
+function renderHome(){
+  document.getElementById('date-label').textContent=formatDate(currentDate);
+  const dk=dateKey(currentDate);
+  const log=getDayLog(dk);
+  let totCal=0,totP=0,totC=0,totF=0;
+  log.meals.forEach(m=>m.forEach(x=>{totCal+=x.cal||0;totP+=x.p||0;totC+=x.c||0;totF+=x.f||0;}));
+  totP=Math.round(totP*10)/10; totC=Math.round(totC*10)/10; totF=Math.round(totF*10)/10;
+
+  const t=STATE.targets;
+  const pct=(v,max)=>max>0?Math.min(100,(v/max)*100):0;
+  const over=(v,max)=>max>0&&v>max;
+  const circum=238.76;
+  const calPct=pct(totCal,t.calTarget);
+  const rem=t.calTarget-totCal;
+  const remColor=rem<0?'var(--danger)':rem<200?'var(--warn)':'var(--accent)';
+
+  const pPct=pct(totP,t.prot), cPct=pct(totC,t.carb), fPct=pct(totF,t.fat);
+  const pOver=over(totP,t.prot), cOver=over(totC,t.carb), fOver=over(totF,t.fat);
+  const barColor=(over,col)=>over?'var(--danger)':col;
+
+  // Check yesterday for copy button
+  const yesterday=new Date(currentDate.getTime()-86400000);
+  const ykd=dateKey(yesterday);
+  const yLog=STATE.logs[ykd];
+  const hasYesterday=yLog&&yLog.meals.some(m=>m.length>0);
+  const isToday=dateKey(currentDate)===dateKey(new Date());
+
+  // Meals HTML
+  const mealsHTML=MEAL_IDS.map((mid,i)=>{
+    const items=log.meals[i]||[];
+    const mCal=items.reduce((s,x)=>s+(x.cal||0),0);
+    const itemsHTML=items.length===0
+      ? `<div class="meal-empty">Aucun aliment — tape ci-dessous pour ajouter</div>`
+      : items.map((item,idx)=>`
+          <div class="food-item">
+            <div class="food-item-info">
+              <div class="food-item-name">${item.name}</div>
+              <div class="food-item-macros">P${item.p}g · G${item.c}g · L${item.f}g</div>
+            </div>
+            <div class="food-item-cal">${item.cal} kcal</div>
+            <button class="food-item-del" onclick="removeFood('${dk}',${i},${idx})" title="Supprimer">×</button>
+          </div>`).join('');
+    return `
+      <div class="meal-section open" id="ms-${mid}">
+        <div class="meal-header" onclick="toggleMeal('${mid}')">
+          <div class="meal-left">
+            <span class="meal-name">${MEAL_NAMES[i]}</span>
+          </div>
+          <div class="meal-right">
+            <span class="meal-cals">${mCal>0?mCal+' kcal':''}</span>
+            <span class="meal-toggle">▼</span>
+          </div>
+        </div>
+        <div class="meal-body">
+          <div id="mi-${mid}">${itemsHTML}</div>
+          <div id="pr-${mid}"></div>
+          <div class="meal-input-wrap">
+            <textarea class="meal-input" id="inp-${mid}" rows="1"
+              placeholder="Ex: 3 oeufs, 100g riz, 1 snickers..."
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();parse('${mid}',${i},'${dk}')}"
+              oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px'"></textarea>
+            <button class="meal-add-btn" onclick="parse('${mid}',${i},'${dk}')">+ Ajouter</button>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('page-home').innerHTML=`
+    <div class="summary-card">
+      <div class="summary-top">
+        <div class="ring-wrap">
+          <svg width="86" height="86" viewBox="0 0 86 86">
+            <circle cx="43" cy="43" r="36" fill="none" stroke="#f1f3f5" stroke-width="7"/>
+            <circle cx="43" cy="43" r="36" fill="none"
+              stroke="${totCal>t.calTarget?'var(--danger)':'var(--accent)'}" stroke-width="7"
+              stroke-linecap="round"
+              stroke-dasharray="${2*Math.PI*36}"
+              stroke-dashoffset="${2*Math.PI*36*(1-calPct/100)}"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-cal">${totCal}</div>
+            <div class="ring-sub">kcal</div>
+          </div>
+        </div>
+        <div class="summary-macros">
+          <div class="macro-bar-row">
+            <div class="macro-bar-header">
+              <span class="macro-bar-name" style="color:${barColor(pOver,'var(--protein)')}">Protéines ${pOver?'⚠️':''}</span>
+              <span class="macro-bar-vals">${totP} / ${t.prot}g</span>
+            </div>
+            <div class="macro-bar-track">
+              <div class="macro-bar-fill" style="width:${pPct}%;background:${barColor(pOver,'var(--protein)')}"></div>
+            </div>
+          </div>
+          <div class="macro-bar-row">
+            <div class="macro-bar-header">
+              <span class="macro-bar-name" style="color:${barColor(cOver,'var(--carbs)')}">Glucides ${cOver?'⚠️':''}</span>
+              <span class="macro-bar-vals">${totC} / ${t.carb}g</span>
+            </div>
+            <div class="macro-bar-track">
+              <div class="macro-bar-fill" style="width:${cPct}%;background:${barColor(cOver,'var(--carbs)')}"></div>
+            </div>
+          </div>
+          <div class="macro-bar-row">
+            <div class="macro-bar-header">
+              <span class="macro-bar-name" style="color:${barColor(fOver,'var(--fat)')}">Lipides ${fOver?'⚠️':''}</span>
+              <span class="macro-bar-vals">${totF} / ${t.fat}g</span>
+            </div>
+            <div class="macro-bar-track">
+              <div class="macro-bar-fill" style="width:${fPct}%;background:${barColor(fOver,'var(--fat)')}"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="summary-bottom">
+        <div class="mini-stat">
+          <div class="mini-stat-val">${t.calTarget}</div>
+          <div class="mini-stat-label">Objectif</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-val" style="color:${remColor}">${rem > 0 ? rem : '–'+Math.abs(rem)}</div>
+          <div class="mini-stat-label">${rem>=0?'Restant':'Dépassé'}</div>
+        </div>
+        <div class="mini-stat">
+          <div class="mini-stat-val">${log.water||0}</div>
+          <div class="mini-stat-label">💧 ml</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="water-row">
+      <button class="water-btn" onclick="addWater(200)">+200ml 💧</button>
+      <button class="water-btn" onclick="addWater(330)">+330ml 💧</button>
+      <button class="water-btn" onclick="addWater(500)">+500ml 💧</button>
+    </div>
+
+    ${hasYesterday&&isToday?`
+    <button class="copy-btn" onclick="copyYesterday('${dk}','${ykd}')">
+      📋 Copier les repas d'hier
+    </button>`:''}
+
+    <div id="meals-wrap">${mealsHTML}</div>
+  `;
+}
+
+function toggleMeal(mid){
+  document.getElementById('ms-'+mid).classList.toggle('open');
+}
+
+// ═══════════════════════════════════════════════
+//  FOOD ENTRY FLOW
+// ═══════════════════════════════════════════════
+const PENDING={};
+
+function parse(mid,mealIdx,dk){
+  const inp=document.getElementById('inp-'+mid);
+  const text=inp.value.trim();
+  if(!text) return;
+  const results=parseMealText(text);
+  PENDING[mid]={results,mealIdx,dk};
+
+  let unknownHTML='';
+  results.forEach((r,i)=>{
+    if(!r.found) unknownHTML+=`
+      <div class="unknown-row">
+        <span>"${r.name}" — aliment inconnu, entre les macros manuellement :</span>
+        <label>Cal</label><input type="number" id="uc-${mid}-${i}" placeholder="0" min="0">
+        <label>P(g)</label><input type="number" id="up-${mid}-${i}" placeholder="0" min="0" step="0.1">
+        <label>G(g)</label><input type="number" id="ug-${mid}-${i}" placeholder="0" min="0" step="0.1">
+        <label>L(g)</label><input type="number" id="ul-${mid}-${i}" placeholder="0" min="0" step="0.1">
+      </div>`;
+  });
+
+  document.getElementById('pr-'+mid).innerHTML=`
+    <div class="parse-result">
+      <div class="parse-result-title">🔍 Analyse nutritionnelle</div>
+      ${results.map((r,i)=>`
+        <div class="parse-item">
+          <div class="parse-check ${r.found?(r.isBrand?'brand':''):' unknown'}">${r.found?(r.isBrand?'™':'✓'):'?'}</div>
+          <div class="parse-item-name">${r.name}</div>
+          <div class="parse-item-macro">${r.found?`${r.macros.cal} kcal · P${r.macros.p}g · G${r.macros.c}g · L${r.macros.f}g`:'À renseigner'}</div>
+        </div>`).join('')}
+      ${unknownHTML}
+      <div class="parse-actions">
+        <button class="parse-confirm" onclick="confirmAdd('${mid}')">✓ Ajouter</button>
+        <button class="parse-cancel" onclick="cancelParse('${mid}')">Annuler</button>
+      </div>
+    </div>`;
+}
+
+function confirmAdd(mid){
+  const p=PENDING[mid]; if(!p) return;
+  const {results,mealIdx,dk}=p;
+  const log=getDayLog(dk);
+  results.forEach((r,i)=>{
+    const macros=r.found?r.macros:{
+      cal:parseInt(document.getElementById('uc-'+mid+'-'+i)?.value)||0,
+      p:parseFloat(document.getElementById('up-'+mid+'-'+i)?.value)||0,
+      c:parseFloat(document.getElementById('ug-'+mid+'-'+i)?.value)||0,
+      f:parseFloat(document.getElementById('ul-'+mid+'-'+i)?.value)||0,
+    };
+    log.meals[mealIdx].push({name:r.name,...macros});
+  });
+  delete PENDING[mid];
+  saveState();
+  const inp=document.getElementById('inp-'+mid);
+  if(inp){inp.value='';inp.style.height='auto';}
+  renderHome();
+  toast('✓ Ajouté !');
+}
+
+function cancelParse(mid){
+  const el=document.getElementById('pr-'+mid);
+  if(el) el.innerHTML='';
+  delete PENDING[mid];
+}
+
+function removeFood(dk,mealIdx,idx){
+  const log=getDayLog(dk);
+  log.meals[mealIdx].splice(idx,1);
+  saveState(); renderHome();
+}
+
+function addWater(ml){
+  const dk=dateKey(currentDate);
+  getDayLog(dk).water=(getDayLog(dk).water||0)+ml;
+  saveState(); renderHome();
+  toast(`+${ml}ml 💧`);
+}
+
+function copyYesterday(dk,ykd){
+  const yLog=STATE.logs[ykd];
+  if(!yLog) return;
+  const log=getDayLog(dk);
+  log.meals=JSON.parse(JSON.stringify(yLog.meals));
+  saveState(); renderHome();
+  toast('📋 Repas d\'hier copiés !');
+}
+
+// ═══════════════════════════════════════════════
+//  STATS
+// ═══════════════════════════════════════════════
+function renderStats(){
+  const page=document.getElementById('page-stats');
+  const today=new Date();
+  const days=Array.from({length:7},(_,i)=>{
+    const d=new Date(today.getTime()-(6-i)*86400000);
+    const dk=dateKey(d);
+    const log=STATE.logs[dk];
+    const cal=log?log.meals.flat().reduce((s,x)=>s+(x.cal||0),0):0;
+    return {d,dk,cal};
+  });
+  const maxCal=Math.max(...days.map(d=>d.cal),STATE.targets?.calTarget||2000,100);
+  const dLabels=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+
+  let streak=0;
+  for(let i=0;i<60;i++){
+    const d=new Date(today.getTime()-i*86400000);
+    const log=STATE.logs[dateKey(d)];
+    if(log&&log.meals.flat().reduce((s,x)=>s+(x.cal||0),0)>0) streak++;
+    else if(i>0) break;
+  }
+  const totalDays=Object.values(STATE.logs).filter(l=>l.meals.flat().reduce((s,x)=>s+(x.cal||0),0)>0).length;
+  const avgCal=totalDays>0?Math.round(Object.values(STATE.logs).reduce((s,l)=>s+l.meals.flat().reduce((ss,x)=>ss+(x.cal||0),0),0)/totalDays):0;
+
+  const p=STATE.profile, t=STATE.targets;
+  const goalLabel={lose:'Perte de poids 🔻',gain:'Prise de masse 📈',recomp:'Recomposition ⚖️',maintain:'Maintien ✅'}[p?.goal]||'—';
+
+  page.innerHTML=`
+    <div class="stats-card">
+      <div class="stats-title">7 derniers jours</div>
+      <div class="week-grid">
+        ${days.map(({d,cal})=>`
+          <div class="week-day">
+            <div class="week-day-label">${dLabels[d.getDay()]}</div>
+            <div class="week-bar-wrap">
+              <div class="week-bar" style="height:${cal>0?Math.round((cal/maxCal)*50):3}px;background:${cal>0?(cal>=(t?.calTarget||9999)?'var(--accent)':'var(--accent2)'):'var(--border)'}"></div>
+            </div>
+            <div class="week-day-cals">${cal>0?cal:'-'}</div>
+          </div>`).join('')}
+      </div>
+      <div style="font-size:11px;color:var(--text2);text-align:center;margin-top:8px">Objectif : ${t?.calTarget||0} kcal/j · Moyenne : ${avgCal} kcal</div>
+    </div>
+    <div class="stats-card">
+      <div class="stats-title">Mes stats</div>
+      <div class="streak-row">
+        <div class="streak-box"><div class="streak-val">${streak}</div><div class="streak-label">🔥 Jours consécutifs</div></div>
+        <div class="streak-box"><div class="streak-val">${totalDays}</div><div class="streak-label">📅 Jours trackés</div></div>
+      </div>
+    </div>
+    ${p?`
+    <div class="stats-card">
+      <div class="stats-title">Mon profil</div>
+      ${[
+        ['Objectif',goalLabel],['Poids',p.weight+' kg'],['Taille',p.height+' cm'],
+        ['TDEE',STATE.tdee+' kcal'],['Calories cible',t?.calTarget+' kcal'],
+        ['Protéines',`<span style="color:var(--protein);font-weight:600">${t?.prot}g</span>`],
+        ['Glucides',`<span style="color:var(--carbs);font-weight:600">${t?.carb}g</span>`],
+        ['Lipides',`<span style="color:var(--fat);font-weight:600">${t?.fat}g</span>`],
+      ].map(([l,v])=>`
+        <div class="settings-row">
+          <span class="settings-row-label">${l}</span><span class="settings-row-val">${v}</span>
+        </div>`).join('')}
+    </div>`:''}`;
+}
+
+// ═══════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════
+function showTab(tab){
+  document.getElementById('page-home').style.display=tab==='home'?'block':'none';
+  document.getElementById('page-stats').style.display=tab==='stats'?'block':'none';
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('nav-'+tab).classList.add('active');
+  if(tab==='stats') renderStats();
+  if(tab==='home') renderHome();
+}
+
+// ═══════════════════════════════════════════════
+//  SETTINGS
+// ═══════════════════════════════════════════════
+function openSettings(){
+  const p=STATE.profile, t=STATE.targets;
+  document.getElementById('settings-content').innerHTML=`
+    <div class="settings-row">
+      <span class="settings-row-label">Profil</span>
+      <span class="settings-row-val">${p?.name||'—'} · ${p?.age||'—'} ans</span>
+    </div>
+    <div class="settings-row">
+      <span class="settings-row-label">Poids actuel (kg)</span>
+      <div style="display:flex;gap:7px;align-items:center">
+        <input type="number" id="upd-w" value="${p?.weight||''}" style="width:72px;padding:6px 8px;border:1.5px solid var(--border);border-radius:8px;font-size:14px">
+        <button onclick="updateWeight()" style="padding:6px 12px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer">OK</button>
+      </div>
+    </div>
+    <div class="settings-row"><span class="settings-row-label">TDEE</span><span class="settings-row-val">${STATE.tdee} kcal</span></div>
+    <div class="settings-row"><span class="settings-row-label">Cible</span><span class="settings-row-val">${t?.calTarget} kcal</span></div>
+    <div style="margin-top:18px;display:flex;flex-direction:column;gap:8px">
+      <button class="btn btn-outline" style="color:var(--accent);border-color:var(--accent)" onclick="resetProfile()">🔄 Refaire l'onboarding</button>
+      <button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="clearDay()">🗑️ Effacer les repas d'aujourd'hui</button>
+      ${currentUser ? `<button class="btn btn-outline" style="color:var(--danger);border-color:var(--danger)" onclick="doSignOut()">🚪 Se déconnecter (${currentUser.email})</button>` : `<button class="btn btn-outline" onclick="closeSettings();showAuthScreen()">🔑 Se connecter / Créer un compte</button>`}
+    </div>`;
+  document.getElementById('settings-modal').classList.add('show');
+}
+function closeSettings(e){
+  if(!e||e.target===document.getElementById('settings-modal'))
+    document.getElementById('settings-modal').classList.remove('show');
+}
+function updateWeight(){
+  const w=parseFloat(document.getElementById('upd-w').value);
+  if(!w||w<30) return toast('Poids invalide');
+  STATE.profile.weight=w;
+  STATE.tdee=calcTDEE(STATE.profile);
+  STATE.targets=calcTargetMacros(STATE.profile,STATE.tdee);
+  saveState(); closeSettings(); renderHome();
+  toast('✓ Poids mis à jour');
+}
+function resetProfile(){
+  if(!confirm('Réinitialiser le profil ?')) return;
+  STATE.profile=null; STATE.targets=null; STATE.tdee=0;
+  saveState();
+  document.getElementById('settings-modal').classList.remove('show');
+  document.getElementById('app').style.display='none';
+  document.getElementById('bottom-nav').style.display='none';
+  document.getElementById('onboarding').style.display='flex';
+  obStep=0; obData={}; renderOb();
+}
+function clearDay(){
+  if(!confirm('Effacer tous les repas d\'aujourd\'hui ?')) return;
+  const dk=dateKey(currentDate);
+  if(STATE.logs[dk]) STATE.logs[dk].meals=[[],[],[],[]];
+  saveState(); closeSettings(); renderHome();
+}
+
+// ═══════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════
+let _tt;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ═══════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════
+checkAuthOnLoad();
+</script>
+</body>
+</html>
